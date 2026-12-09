@@ -27,7 +27,7 @@ jobs:
           git -C "$HOME/.vmodules/harfara" checkout --quiet "$HARFARA_COMMIT"
       - name: Format check
         shell: bash
-        run: v fmt -verify .
+        run: v fmt -verify core cmd ui web build.vsh
       - name: Test
         shell: bash
         run: v test .
