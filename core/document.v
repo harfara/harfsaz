@@ -102,13 +102,25 @@ pub fn open_bytes(data []u8) !Document {
 		tables[tag] = sf.table_data(tag)
 	}
 	mut glyphs := []GlyphEntry{cap: face.num_glyphs}
+	cmap := collect_cmap(face)
+	// Name glyphs from the collected map, lowest codepoint first. HarfAra's
+	// reverse lookup is not used here: it can wrap around on a format 12
+	// group ending at 0xFFFFFFFF, which some fonts carry as a sentinel.
+	mut gid_to_cp := map[u16]u32{}
+	mut cps := cmap.keys()
+	cps.sort()
+	for cp in cps {
+		gid := cmap[cp]
+		if gid !in gid_to_cp {
+			gid_to_cp[gid] = cp
+		}
+	}
 	for gid in 0 .. face.num_glyphs {
-		cp := face.codepoint_for(u16(gid)) or { rune(-1) }
 		mut name := 'gid${gid}'
 		if gid == 0 {
 			name = '.notdef'
-		} else if cp >= 0 && u32(cp) <= 0x10ffff {
-			name = glyph_display_name(u32(cp))
+		} else if cp := gid_to_cp[u16(gid)] {
+			name = glyph_display_name(cp)
 		}
 		glyphs << GlyphEntry{
 			gid:     u16(gid)
@@ -117,7 +129,6 @@ pub fn open_bytes(data []u8) !Document {
 			lsb:     face.glyph_lsb(u16(gid))
 		}
 	}
-	cmap := collect_cmap(face)
 	mut family_name := face.family_name
 	mut style_name := face.style_name
 	if nd := tables['name'] {
