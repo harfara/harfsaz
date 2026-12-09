@@ -141,6 +141,21 @@ fn test_variable_outline_refused() {
 	}
 }
 
+fn test_glyph_ink_thumbnail() {
+	doc := open_file(corpus('NotoSansNKo-Regular.ttf')) or { panic(err) }
+	data := doc.build() or { panic(err) }
+	mut found := false
+	for g in doc.glyphs {
+		bm := render_glyph_ink(data, g.gid, 28.0) or { continue }
+		assert bm.rgba.len == bm.width * bm.height * 4
+		if bm.width > 2 && bm.height > 2 {
+			found = true
+			break
+		}
+	}
+	assert found, 'no glyph rendered ink'
+}
+
 fn test_preview_png() {
 	doc := open_file(corpus('NotoSansNKo-Regular.ttf')) or { panic(err) }
 	p := doc.render_preview('A', 32.0, false) or { panic(err) }

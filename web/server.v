@@ -2,6 +2,7 @@ module web
 
 import net.http
 import json2
+import sync
 import time
 import harfsaz.core
 import harfara.font
@@ -10,26 +11,30 @@ const index_html = $embed_file('static/index.html')
 const app_js = $embed_file('static/app.js')
 const style_css = $embed_file('static/style.css')
 
-// Store keeps the open documents of one server process. The server runs a
-// single worker (see cmd/harfsaz-web), so no lock is needed; every request is
-// handled one at a time.
+// Store keeps the open documents of one server process, shared by every
+// worker thread behind a mutex. built caches each document's assembled font
+// bytes for thumbnails and previews until the next edit.
 pub struct Store {
 mut:
-	docs map[string]core.Document
+	mu    sync.Mutex
+	docs  map[string]core.Document
+	built map[string][]u8
 }
 
 // Handler serves the embedded frontend and the editing API.
 pub struct Handler {
 mut:
-	store Store
+	store &Store
 }
 
 // new_handler returns a handler with an empty document store.
 pub fn new_handler() Handler {
+	store := &Store{
+		docs:  map[string]core.Document{}
+		built: map[string][]u8{}
+	}
 	return Handler{
-		store: Store{
-			docs: map[string]core.Document{}
-		}
+		store: store
 	}
 }
 
@@ -85,6 +90,8 @@ pub mut:
 }
 
 fn (mut s Store) create(doc core.Document) string {
+	s.mu.lock()
+	defer { s.mu.unlock() }
 	id := 'd${time.now().unix_nano()}'
 	s.docs[id] = doc
 	return id
@@ -179,7 +186,18 @@ fn (mut h Handler) api_open(req http.Request) !http.Response {
 
 fn (mut h Handler) api_doc(req http.Request, rest []string) !http.Response {
 	id := rest[0]
+	h.store.mu.lock()
+	defer { h.store.mu.unlock() }
 	mut doc := h.store.docs[id] or { return error('unknown document ${id}') }
+	if req.method != .get {
+		h.store.built.delete(id)
+	}
+	res := h.doc_request(req, rest, mut doc) or { return err }
+	h.store.docs[id] = doc
+	return res
+}
+
+fn (mut h Handler) doc_request(req http.Request, rest []string, mut doc core.Document) !http.Response {
 	if rest.len == 1 {
 		return json_response(json2.encode(doc.summary()))
 	}
@@ -192,10 +210,15 @@ fn (mut h Handler) api_doc(req http.Request, rest []string) !http.Response {
 				return error('glyph needs a glyph id')
 			}
 			gid := u16(rest[2].int())
+			if rest.len >= 4 && rest[3] == 'thumb.png' {
+				data := h.built_bytes(rest[0], doc)!
+				thumb := core.render_glyph_ink(data, gid, 28.0)!
+				png := core.encode_png_rgba(thumb.width, thumb.height, thumb.rgba)!
+				return response(png.bytestr(), 'image/png')
+			}
 			if req.method == .put {
 				o := json2.decode[core.Outline](req.data)!
 				doc.set_outline(o)!
-				h.store.docs[id] = doc
 				return json_response(json2.encode(o))
 			}
 			o := doc.outline(gid)!
@@ -204,25 +227,21 @@ fn (mut h Handler) api_doc(req http.Request, rest []string) !http.Response {
 		'advance' {
 			a := json2.decode[AdvanceReq](req.data)!
 			doc.set_advance(a.gid, a.advance)!
-			h.store.docs[id] = doc
 			return json_response(json2.encode(Ok{}))
 		}
 		'metric' {
 			m := json2.decode[MetricReq](req.data)!
 			doc.set_metric(m.kind, m.value)!
-			h.store.docs[id] = doc
 			return json_response(json2.encode(doc.summary()))
 		}
 		'name' {
 			n := json2.decode[NameReq](req.data)!
 			doc.set_name(n.name_id, n.value)!
-			h.store.docs[id] = doc
 			return json_response(json2.encode(doc.summary()))
 		}
 		'cmap' {
 			c := json2.decode[CmapReq](req.data)!
 			doc.set_cmap(c.cp, c.gid)!
-			h.store.docs[id] = doc
 			return json_response(json2.encode(Ok{}))
 		}
 		'undo', 'redo' {
@@ -231,7 +250,6 @@ fn (mut h Handler) api_doc(req http.Request, rest []string) !http.Response {
 			} else {
 				doc.redo()!
 			}
-			h.store.docs[id] = doc
 			return json_response(json2.encode(doc.summary()))
 		}
 		'preview' {
@@ -257,6 +275,16 @@ fn (mut h Handler) api_doc(req http.Request, rest []string) !http.Response {
 			return error('unknown document request ${rest[1]}')
 		}
 	}
+}
+
+// built_bytes is the document's assembled font, cached until the next edit.
+fn (mut h Handler) built_bytes(id string, doc core.Document) ![]u8 {
+	if cached := h.store.built[id] {
+		return cached
+	}
+	data := doc.build()!
+	h.store.built[id] = data
+	return data
 }
 
 fn font_response(data []u8, mime string) http.Response {

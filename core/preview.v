@@ -65,6 +65,42 @@ pub fn (d &Document) render_glyph(gid u16, size_px f64) !Bitmap {
 	}
 }
 
+// render_glyph_ink rasterizes one glyph tightly around its ink at size_px,
+// white ink on a transparent background, for grid thumbnails. A glyph with no
+// ink answers a 1x1 transparent bitmap.
+pub fn render_glyph_ink(data []u8, gid u16, size_px f64) !Bitmap {
+	loaded := shape.load_font_bytes(data) or {
+		return error('harfsaz: cannot load the edited font: ${err}')
+	}
+	bm := loaded.rasterize(gid, size_px, 0, 0)
+	if bm.width <= 0 || bm.height <= 0 {
+		return Bitmap{
+			width:  1
+			height: 1
+			rgba:   []u8{len: 4, init: 0}
+		}
+	}
+	mut rgba := []u8{len: bm.width * bm.height * 4, init: 0}
+	for row in 0 .. bm.height {
+		for col in 0 .. bm.width {
+			cov := bm.ink(col, row)
+			if cov == 0 {
+				continue
+			}
+			i := (row * bm.width + col) * 4
+			rgba[i] = 255
+			rgba[i + 1] = 255
+			rgba[i + 2] = 255
+			rgba[i + 3] = cov
+		}
+	}
+	return Bitmap{
+		width:  bm.width
+		height: bm.height
+		rgba:   rgba
+	}
+}
+
 // render_text_bitmap shapes text with the document's current font and draws it
 // on a white background.
 pub fn (d &Document) render_text_bitmap(text string, size_px f64, rtl bool) !Bitmap {

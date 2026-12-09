@@ -9,7 +9,6 @@ fn main() {
 	mut server := &http.Server{
 		addr:                 '127.0.0.1:${port}'
 		handler:              web.new_handler()
-		worker_num:           1
 		show_startup_message: false
 	}
 	println('HarfSaz web on http://127.0.0.1:${port}')

@@ -102,7 +102,8 @@ aside { overflow: auto; border-right: 1px solid var(--line); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 46px;
+  gap: 1px;
+  height: 54px;
   padding: 2px;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -114,9 +115,10 @@ aside { overflow: auto; border-right: 1px solid var(--line); }
 }
 .glyph-row:hover { background: var(--panel2); border-color: var(--accent2); }
 .glyph-row.active { background: var(--accent2); border-color: var(--accent2); color: #101216; }
-.glyph-row .gname { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.glyph-row .gid { color: var(--muted); font-size: 9px; }
-.glyph-row.active .gid { color: #101216; }
+.glyph-row .gthumb { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.glyph-row.active .gthumb { filter: invert(1); }
+.glyph-row .gname { font-size: 10px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.glyph-row.active .gname { color: #101216; }
 
 #stage { display: flex; flex-direction: column; min-width: 0; }
 .stage-bar {

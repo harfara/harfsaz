@@ -12,6 +12,7 @@ const state = {
   selected: -1,
   transform: { s: 1, tx: 0, ty: 0 },
   dragging: -1,
+  rev: 0,
   previewUrl: null,
   previewTimer: 0,
 };
@@ -94,6 +95,10 @@ function renderSummary() {
   for (const id of ['apply-ascender', 'apply-descender', 'apply-line-gap']) $(id).disabled = false;
 }
 
+function thumbUrl(gid) {
+  return `${API_BASE}/api/doc/${state.id}/glyph/${gid}/thumb.png?rev=${state.rev}`;
+}
+
 function renderGlyphList() {
   const q = $('search').value.trim().toLowerCase();
   const list = $('glyph-list');
@@ -105,13 +110,17 @@ function renderGlyphList() {
     if (shown >= 2000) break;
     const row = document.createElement('div');
     row.className = 'glyph-row' + (g.gid === state.gid ? ' active' : '');
+    row.dataset.gid = g.gid;
+    row.title = `${g.name} (gid ${g.gid})`;
+    const img = document.createElement('img');
+    img.className = 'gthumb';
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = thumbUrl(g.gid);
     const name = document.createElement('span');
     name.className = 'gname';
     name.textContent = g.name;
-    const gid = document.createElement('span');
-    gid.className = 'gid';
-    gid.textContent = g.gid;
-    row.append(name, gid);
+    row.append(img, name);
     row.addEventListener('click', () => selectGlyph(g.gid));
     frag.appendChild(row);
     shown++;
@@ -293,6 +302,9 @@ async function saveOutline() {
     draw(true);
     await refreshSummary();
     schedulePreview();
+    state.rev++;
+    const rowImg = document.querySelector(`.glyph-row[data-gid="${o.gid}"] img`);
+    if (rowImg) rowImg.src = thumbUrl(o.gid);
   } catch (e) {
     alert(e.message);
   }
@@ -387,6 +399,8 @@ async function undoRedo(kind) {
   try {
     state.summary = await api(`/api/doc/${state.id}/${kind}`, { method: 'POST' });
     renderSummary();
+    state.rev++;
+    renderGlyphList();
     await selectGlyph(state.gid);
     schedulePreview();
   } catch (e) { alert(e.message); }
