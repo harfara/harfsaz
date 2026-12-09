@@ -2,6 +2,7 @@ module web
 
 import net.http
 import json2
+import os
 import sync
 import time
 import harfsaz.core
@@ -21,9 +22,11 @@ const apple_icon = $embed_file('static/apple-touch-icon.png')
 // bytes for thumbnails and previews until the next edit.
 pub struct Store {
 mut:
-	mu    sync.Mutex
-	docs  map[string]core.Document
-	built map[string][]u8
+	mu           sync.Mutex
+	docs         map[string]core.Document
+	built        map[string][]u8
+	fonts        []FontFile
+	fonts_loaded bool
 }
 
 // Handler serves the embedded frontend and the editing API.
@@ -61,6 +64,18 @@ pub:
 pub struct Ok {
 pub:
 	ok bool = true
+}
+
+// FontFile is one installed font the start dialog can offer.
+pub struct FontFile {
+pub:
+	name string
+	path string
+}
+
+struct PathReq {
+pub mut:
+	path string
 }
 
 struct AdvanceReq {
@@ -181,6 +196,12 @@ fn (mut h Handler) route(req http.Request) http.Response {
 		if segs[1] == 'ping' {
 			return json_response('{"ok":true}')
 		}
+		if segs[1] == 'fonts' {
+			return h.api_fonts() or { error_response(err.msg()) }
+		}
+		if segs[1] == 'open-path' {
+			return h.api_open_path(req) or { error_response(err.msg()) }
+		}
 		if segs[1] == 'open' {
 			return h.api_open(req) or { error_response(err.msg()) }
 		}
@@ -196,6 +217,109 @@ fn (mut h Handler) api_open(req http.Request) !http.Response {
 		return error('open wants POST')
 	}
 	doc := core.open_bytes(req.data.bytes())!
+	id := h.store.create(doc)
+	return json_response(json2.encode(OpenResult{
+		id:      id
+		summary: doc.summary()
+		glyphs:  doc.glyphs
+	}))
+}
+
+const font_exts = ['.ttf', '.otf', '.woff', '.woff2', '.ttc']
+
+// font_dirs are the platform font directories the start dialog lists.
+fn font_dirs() []string {
+	mut dirs := []string{}
+	$if windows {
+		dirs << 'C:\\Windows\\Fonts'
+		if local := os.getenv_opt('LOCALAPPDATA') {
+			dirs << os.join_path(local, 'Microsoft', 'Windows', 'Fonts')
+		}
+	}
+	$if macos {
+		dirs << '/System/Library/Fonts'
+		dirs << '/Library/Fonts'
+		dirs << os.join_path(os.home_dir(), 'Library', 'Fonts')
+	}
+	$if linux {
+		dirs << '/usr/share/fonts'
+		dirs << '/usr/local/share/fonts'
+		dirs << os.join_path(os.home_dir(), '.fonts')
+		dirs << os.join_path(os.home_dir(), '.local', 'share', 'fonts')
+	}
+	return dirs
+}
+
+// scan_fonts lists every font file under the platform font directories.
+fn scan_fonts() []FontFile {
+	mut out := []FontFile{}
+	mut seen := map[string]bool{}
+	for dir in font_dirs() {
+		if !os.is_dir(dir) {
+			continue
+		}
+		for ext in font_exts {
+			for path in os.walk_ext(dir, ext, os.WalkParams{}) {
+				if seen[path] {
+					continue
+				}
+				seen[path] = true
+				out << FontFile{
+					name: os.file_name(path)
+					path: path
+				}
+			}
+		}
+	}
+	out.sort_with_compare(fn (a &FontFile, b &FontFile) int {
+		if a.name < b.name {
+			return -1
+		}
+		if a.name > b.name {
+			return 1
+		}
+		return 0
+	})
+	return out
+}
+
+// is_font_path accepts only font files inside a platform font directory, so
+// the open-path endpoint cannot read arbitrary files.
+fn is_font_path(path string) bool {
+	if path.contains('..') {
+		return false
+	}
+	if os.file_ext(path).to_lower() !in font_exts {
+		return false
+	}
+	for dir in font_dirs() {
+		if path.starts_with(dir) {
+			return true
+		}
+	}
+	return false
+}
+
+fn (mut h Handler) api_fonts() !http.Response {
+	h.store.mu.lock()
+	defer { h.store.mu.unlock() }
+	if !h.store.fonts_loaded {
+		h.store.fonts = scan_fonts()
+		h.store.fonts_loaded = true
+	}
+	return json_response(json2.encode(h.store.fonts))
+}
+
+fn (mut h Handler) api_open_path(req http.Request) !http.Response {
+	if req.method != .post {
+		return error('open-path wants POST')
+	}
+	body := json2.decode[PathReq](req.data)!
+	if !is_font_path(body.path) {
+		return error('${body.path} is not an installed font path')
+	}
+	data := os.read_bytes(body.path)!
+	doc := core.open_bytes(data)!
 	id := h.store.create(doc)
 	return json_response(json2.encode(OpenResult{
 		id:      id

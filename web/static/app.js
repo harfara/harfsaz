@@ -15,6 +15,7 @@ const state = {
   dragging: -1,
   panning: null,
   rev: 0,
+  fonts: [],
   previewUrl: null,
   previewTimer: 0,
   toastTimer: 0,
@@ -69,20 +70,94 @@ async function openFile(file) {
   try {
     const buf = await file.arrayBuffer();
     const data = await api('/api/open', { method: 'POST', body: buf });
-    state.id = data.id;
-    state.summary = data.summary;
-    state.glyphs = data.glyphs;
-    state.selected = -1;
-    state.rev = 0;
-    $('family').value = data.summary.family_name;
-    $('style').value = data.summary.style_name;
-    setEnabled(true);
-    renderSummary();
-    renderGlyphList();
-    const first = state.glyphs.find((g) => g.gid > 0) || state.glyphs[0];
-    if (first) await selectGlyph(first.gid);
-    schedulePreview();
-    toast(`opened ${data.summary.family_name} ${data.summary.style_name} - ${data.summary.num_glyphs} glyphs`);
+    adoptDocument(data);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function adoptDocument(data) {
+  state.id = data.id;
+  state.summary = data.summary;
+  state.glyphs = data.glyphs;
+  state.selected = -1;
+  state.rev = 0;
+  $('family').value = data.summary.family_name;
+  $('style').value = data.summary.style_name;
+  setEnabled(true);
+  renderSummary();
+  renderGlyphList();
+  const first = state.glyphs.find((g) => g.gid > 0) || state.glyphs[0];
+  if (first) selectGlyph(first.gid);
+  schedulePreview();
+  hideStart();
+  toast(`opened ${data.summary.family_name} ${data.summary.style_name} - ${data.summary.num_glyphs} glyphs`);
+}
+
+/* ---------- start dialog ---------- */
+
+function showStart() {
+  $('start').classList.add('show');
+}
+
+function hideStart() {
+  $('start').classList.remove('show');
+}
+
+async function loadFontList() {
+  const list = $('font-list');
+  list.innerHTML = '';
+  const loading = document.createElement('div');
+  loading.className = 'hint pad';
+  loading.textContent = 'Loading installed fonts...';
+  list.appendChild(loading);
+  try {
+    state.fonts = await api('/api/fonts');
+    renderFontList();
+  } catch (e) {
+    list.innerHTML = '';
+    const note = document.createElement('div');
+    note.className = 'hint pad';
+    note.textContent = 'Cannot reach the local font engine. Start harfsaz-web on 127.0.0.1:8060, then refresh.';
+    list.appendChild(note);
+  }
+}
+
+function renderFontList() {
+  const q = $('font-search').value.trim().toLowerCase();
+  const list = $('font-list');
+  list.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  let shown = 0;
+  for (const f of state.fonts) {
+    if (q && !f.name.toLowerCase().includes(q)) continue;
+    if (shown >= 500) break;
+    const row = document.createElement('button');
+    row.className = 'font-row';
+    const name = document.createElement('span');
+    name.className = 'fname';
+    name.textContent = f.name;
+    const dir = document.createElement('span');
+    dir.className = 'fpath';
+    dir.textContent = f.path;
+    row.append(name, dir);
+    row.addEventListener('click', () => openFontPath(f.path));
+    frag.appendChild(row);
+    shown++;
+  }
+  if (shown === 0) {
+    const none = document.createElement('div');
+    none.className = 'hint pad';
+    none.textContent = 'No installed font matches.';
+    frag.appendChild(none);
+  }
+  list.appendChild(frag);
+}
+
+async function openFontPath(path) {
+  try {
+    const data = await api('/api/open-path', jsonOpts('POST', { path }));
+    adoptDocument(data);
   } catch (e) {
     toast(e.message, true);
   }
@@ -602,10 +677,14 @@ $('preview-text').addEventListener('input', schedulePreview);
 $('preview-size').addEventListener('input', schedulePreview);
 $('preview-rtl').addEventListener('change', schedulePreview);
 
-const wrap = $('canvas-wrap');
-wrap.addEventListener('dragover', (ev) => { ev.preventDefault(); $('drop').classList.add('show'); });
-wrap.addEventListener('dragleave', () => $('drop').classList.remove('show'));
-wrap.addEventListener('drop', (ev) => {
+document.addEventListener('dragover', (ev) => {
+  ev.preventDefault();
+  $('drop').classList.add('show');
+});
+document.addEventListener('dragleave', (ev) => {
+  if (!ev.relatedTarget) $('drop').classList.remove('show');
+});
+document.addEventListener('drop', (ev) => {
   ev.preventDefault();
   $('drop').classList.remove('show');
   const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
@@ -643,4 +722,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
 }
 
+$('font-search').addEventListener('input', renderFontList);
+$('refresh-fonts').addEventListener('click', loadFontList);
+$('open-dialog-file').addEventListener('click', () => $('file').click());
+showStart();
+loadFontList();
 checkBackend();

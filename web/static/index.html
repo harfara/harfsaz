@@ -36,6 +36,25 @@
   </div>
 </header>
 <div id="banner"></div>
+<div id="start" class="modal">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span class="mark big">ح</span>
+      <div>
+        <h2>Start with a font</h2>
+        <p>Pick an installed font, open one from disk, or drop a font anywhere.</p>
+      </div>
+    </div>
+    <input id="font-search" placeholder="Search installed fonts...">
+    <div id="font-list" class="font-list"></div>
+    <div class="dialog-foot">
+      <button id="open-dialog-file" class="btn primary">Open font...</button>
+      <button id="refresh-fonts" class="btn">Refresh</button>
+      <div class="spacer"></div>
+      <span class="hint">TTF · OTF · WOFF · WOFF2 · TTC</span>
+    </div>
+  </div>
+</div>
 <main>
   <aside id="glyph-pane">
     <div class="pane-head">
