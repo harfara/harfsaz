@@ -129,6 +129,9 @@ pub fn (mut h Handler) handle(req http.Request) http.Response {
 	res.header.set(.access_control_allow_methods, 'GET, POST, PUT, OPTIONS')
 	res.header.set(.access_control_allow_headers, 'content-type')
 	res.header.set(.access_control_max_age, '86400')
+	// Browsers gate a public page's request to a local server behind the
+	// Private Network Access preflight; the local engine is the user's own.
+	res.header.add_custom('Access-Control-Allow-Private-Network', 'true') or {}
 	return res
 }
 
