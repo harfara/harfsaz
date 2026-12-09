@@ -19,7 +19,8 @@ pub:
 	png    []u8
 }
 
-// render_glyph rasterizes one glyph into its advance-wide em box, on white.
+// render_glyph rasterizes one glyph into its advance-wide em box, light ink
+// on the editor's dark panel colour.
 pub fn (d &Document) render_glyph(gid u16, size_px f64) !Bitmap {
 	if gid >= u16(d.num_glyphs) {
 		return error('harfsaz: glyph ${gid} is outside 0..${d.num_glyphs}')
@@ -38,7 +39,13 @@ pub fn (d &Document) render_glyph(gid u16, size_px f64) !Bitmap {
 		return error('harfsaz: glyph ${gid} has an empty box')
 	}
 	baseline := pad + int(f64(d.metrics.ascender) * scale)
-	mut rgba := []u8{len: width * height * 4, init: 255}
+	mut rgba := []u8{len: width * height * 4}
+	for i in 0 .. width * height {
+		rgba[i * 4] = 0x19
+		rgba[i * 4 + 1] = 0x1c
+		rgba[i * 4 + 2] = 0x22
+		rgba[i * 4 + 3] = 255
+	}
 	x0 := pad + bm.left
 	y0 := baseline - bm.top
 	for row in 0 .. bm.height {
@@ -53,9 +60,9 @@ pub fn (d &Document) render_glyph(gid u16, size_px f64) !Bitmap {
 				continue
 			}
 			i := (y * width + x) * 4
-			rgba[i] = u8(int(rgba[i]) * (255 - cov) / 255)
-			rgba[i + 1] = u8(int(rgba[i + 1]) * (255 - cov) / 255)
-			rgba[i + 2] = u8(int(rgba[i + 2]) * (255 - cov) / 255)
+			rgba[i] = u8((int(rgba[i]) * (255 - cov) + 0xe8 * cov) / 255)
+			rgba[i + 1] = u8((int(rgba[i + 1]) * (255 - cov) + 0xea * cov) / 255)
+			rgba[i + 2] = u8((int(rgba[i + 2]) * (255 - cov) + 0xee * cov) / 255)
 		}
 	}
 	return Bitmap{

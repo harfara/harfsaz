@@ -6,18 +6,6 @@ Screen {
     property f64 body_y: 60
     property f64 body_h: root.height - 76
 
-    Style {
-        Rectangle.panel { background: #191C22; border-radius: 8px; }
-        Rectangle.card { background: #15171C; border-radius: 7px; border-color: #2C313A; border-width: 1; }
-        Label.muted { color: #8B93A1; font-size: 11px; }
-        Label.section { color: #8B93A1; font-size: 10px; font-weight: bold; }
-        Label.mono { color: #E8EAEE; font-size: 13px; }
-        Label.ink { color: #E8EAEE; font-size: 13px; }
-        TextField.field { background: #0E1014; color: #E8EAEE; border-radius: 4px; }
-        Button.action { background: #20242C; color: #E8EAEE; border-radius: 4px; }
-        Button.primary { background: #D8A657; color: #14161A; border-radius: 4px; }
-    }
-
     Rectangle {
         id: appbar
         x: 0
@@ -41,96 +29,110 @@ Screen {
         Label { text: "حرف‌ساز" x: 54 y: 7 width: 90 height: 18 color: #E8EAEE font_size: 15 }
         Label { text: "HARFSAZ" x: 54 y: 26 width: 90 height: 12 color: #8B93A1 font_size: 9 }
 
-        Button { id: open text: "Open font" class: primary on_tap: app.open_font() native: true x: 152 y: 12 width: 100 height: 28 }
-        Button { id: prev text: "<" class: action on_tap: app.prev_glyph() native: true x: 264 y: 12 width: 32 height: 28 }
-        TextField { id: gid class: field bind.text: app.gid_text x: 304 y: 12 width: 64 height: 28 }
-        Button { id: go text: "Go" class: action on_tap: app.goto_gid() native: true x: 376 y: 12 width: 40 height: 28 }
-        Button { id: next text: ">" class: action on_tap: app.next_glyph() native: true x: 424 y: 12 width: 32 height: 28 }
-        Label { id: glyph text: app.glyph_label class: mono x: 468 y: 16 width: 280 height: 20 }
-        Label { id: status text: app.status class: muted x: root.side_x - 460 y: 16 width: 330 height: 20 align: right }
-        Button { id: export text: "Export TTF" class: action on_tap: app.export_font() native: true x: root.side_x - 112 y: 12 width: 100 height: 28 }
+        Button { id: open text: "Open font" on_tap: app.open_font() x: 152 y: 12 width: 100 height: 28 background: #D8A657 color: #14161A corner_radius: 4 }
+        Button { id: prev text: "<" on_tap: app.prev_glyph() x: 264 y: 12 width: 32 height: 28 background: #20242C color: #E8EAEE corner_radius: 4 }
+        TextField { id: gid bind.text: app.gid_text x: 304 y: 12 width: 64 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
+        Button { id: go text: "Go" on_tap: app.goto_gid() x: 376 y: 12 width: 40 height: 28 background: #20242C color: #E8EAEE corner_radius: 4 }
+        Button { id: next text: ">" on_tap: app.next_glyph() x: 424 y: 12 width: 32 height: 28 background: #20242C color: #E8EAEE corner_radius: 4 }
+        Label { id: glyph text: app.glyph_label x: 468 y: 16 width: 280 height: 20 color: #E8EAEE font_size: 13 }
+        Label { id: status text: app.status x: root.side_x - 460 y: 16 width: 330 height: 20 color: #8B93A1 font_size: 11 align: right }
+        Button { id: export text: "Export TTF" on_tap: app.export_font() x: root.side_x - 112 y: 12 width: 100 height: 28 background: #20242C color: #E8EAEE corner_radius: 4 }
     }
 
     Rectangle {
         id: stage
-        class: panel
         x: 12
         y: root.body_y
         width: root.side_x - 24
         height: root.body_h
+        background: #191C22
+        corner_radius: 8
 
         Image { id: glyph_image source: app.image_path x: 10 y: 10 width: stage.width - 20 height: stage.height - 20 }
     }
 
     Rectangle {
         id: side
-        class: panel
         x: root.side_x
         y: root.body_y
         width: 288
         height: root.body_h
+        background: #191C22
+        corner_radius: 8
 
         Rectangle {
             id: advance_card
-            class: card
             x: 10
             y: 10
             width: side.width - 20
             height: 92
+            background: #15171C
+            corner_radius: 7
+            border_color: #2C313A
+            border_width: 1
 
-            Label { text: "GLYPH" class: section x: 10 y: 8 width: 120 height: 14 }
-            Label { text: "Advance" class: muted x: 10 y: 30 width: 80 height: 16 }
-            TextField { id: advance class: field bind.text: app.advance_text x: 10 y: 50 width: 140 height: 28 }
-            Button { id: set_advance text: "Set" class: action on_tap: app.apply_advance() native: true x: 158 y: 50 width: 100 height: 28 }
+            Label { text: "GLYPH" x: 10 y: 8 width: 120 height: 14 color: #8B93A1 font_size: 10 bold: true }
+            Label { text: "Advance" x: 10 y: 30 width: 80 height: 16 color: #8B93A1 font_size: 11 }
+            TextField { id: advance bind.text: app.advance_text x: 10 y: 50 width: 140 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
+            Button { id: set_advance text: "Set" on_tap: app.apply_advance() x: 158 y: 50 width: 100 height: 28 background: #20242C color: #E8EAEE corner_radius: 4 }
         }
 
         Rectangle {
             id: names_card
-            class: card
             x: 10
             y: 110
             width: side.width - 20
             height: 152
+            background: #15171C
+            corner_radius: 7
+            border_color: #2C313A
+            border_width: 1
 
-            Label { text: "NAMES" class: section x: 10 y: 8 width: 120 height: 14 }
-            Label { text: "Family" class: muted x: 10 y: 30 width: 80 height: 16 }
-            TextField { id: family class: field bind.text: app.family_text x: 10 y: 48 width: 248 height: 28 }
-            Label { text: "Style" class: muted x: 10 y: 82 width: 80 height: 16 }
-            TextField { id: style class: field bind.text: app.style_text x: 10 y: 100 width: 180 height: 28 }
-            Button { id: apply_names text: "Apply" class: action on_tap: app.apply_names() native: true x: 198 y: 100 width: 60 height: 28 }
+            Label { text: "NAMES" x: 10 y: 8 width: 120 height: 14 color: #8B93A1 font_size: 10 bold: true }
+            Label { text: "Family" x: 10 y: 30 width: 80 height: 16 color: #8B93A1 font_size: 11 }
+            TextField { id: family bind.text: app.family_text x: 10 y: 48 width: 248 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
+            Label { text: "Style" x: 10 y: 82 width: 80 height: 16 color: #8B93A1 font_size: 11 }
+            TextField { id: style bind.text: app.style_text x: 10 y: 100 width: 180 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
+            Button { id: apply_names text: "Apply" on_tap: app.apply_names() x: 198 y: 100 width: 60 height: 28 background: #20242C color: #E8EAEE corner_radius: 4 }
         }
 
         Rectangle {
             id: metrics_card
-            class: card
             x: 10
             y: 270
             width: side.width - 20
             height: 186
+            background: #15171C
+            corner_radius: 7
+            border_color: #2C313A
+            border_width: 1
 
-            Label { text: "METRICS" class: section x: 10 y: 8 width: 120 height: 14 }
-            Label { text: "Ascender" class: muted x: 10 y: 30 width: 80 height: 16 }
-            TextField { id: ascender class: field bind.text: app.ascender_text x: 10 y: 48 width: 140 height: 28 }
-            Label { text: "Descender" class: muted x: 10 y: 82 width: 80 height: 16 }
-            TextField { id: descender class: field bind.text: app.descender_text x: 10 y: 100 width: 140 height: 28 }
-            Label { text: "Line gap" class: muted x: 10 y: 134 width: 80 height: 16 }
-            TextField { id: line_gap class: field bind.text: app.line_gap_text x: 10 y: 152 width: 140 height: 28 }
-            Button { id: apply_metrics text: "Apply" class: action on_tap: app.apply_metrics() native: true x: 158 y: 152 width: 100 height: 28 }
+            Label { text: "METRICS" x: 10 y: 8 width: 120 height: 14 color: #8B93A1 font_size: 10 bold: true }
+            Label { text: "Ascender" x: 10 y: 30 width: 80 height: 16 color: #8B93A1 font_size: 11 }
+            TextField { id: ascender bind.text: app.ascender_text x: 10 y: 48 width: 140 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
+            Label { text: "Descender" x: 10 y: 82 width: 80 height: 16 color: #8B93A1 font_size: 11 }
+            TextField { id: descender bind.text: app.descender_text x: 10 y: 100 width: 140 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
+            Label { text: "Line gap" x: 10 y: 134 width: 80 height: 16 color: #8B93A1 font_size: 11 }
+            TextField { id: line_gap bind.text: app.line_gap_text x: 10 y: 152 width: 140 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
+            Button { id: apply_metrics text: "Apply" on_tap: app.apply_metrics() x: 158 y: 152 width: 100 height: 28 background: #20242C color: #E8EAEE corner_radius: 4 }
         }
 
         Rectangle {
             id: preview_card
-            class: card
             x: 10
             y: 464
             width: side.width - 20
             height: side.height - 530
+            background: #15171C
+            corner_radius: 7
+            border_color: #2C313A
+            border_width: 1
 
-            Label { text: "PREVIEW" class: section x: 10 y: 8 width: 120 height: 14 }
-            TextField { id: preview_text class: field bind.text: app.preview_text on_change: app.render_images() x: 10 y: 28 width: 248 height: 28 }
+            Label { text: "PREVIEW" x: 10 y: 8 width: 120 height: 14 color: #8B93A1 font_size: 10 bold: true }
+            TextField { id: preview_text bind.text: app.preview_text on_change: app.render_images() x: 10 y: 28 width: 248 height: 28 background: #0E1014 color: #E8EAEE corner_radius: 4 }
             Image { id: preview_image source: app.preview_path x: 10 y: 64 width: 248 height: 70 }
         }
 
-        Button { id: export2 text: "Export WOFF2" class: action on_tap: app.export_woff2() native: true x: 10 y: side.height - 48 width: 268 height: 30 }
+        Button { id: export2 text: "Export WOFF2" on_tap: app.export_woff2() x: 10 y: side.height - 48 width: 268 height: 30 background: #20242C color: #E8EAEE corner_radius: 4 }
     }
 }
