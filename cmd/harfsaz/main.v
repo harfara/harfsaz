@@ -2,6 +2,7 @@ module main
 
 import os
 import json2
+import harfara.font
 import harfara.validate
 import harfsaz.core
 
@@ -284,7 +285,13 @@ fn cmd_export(o Opts) ! {
 		gid := gid_of(doc, kv[1])!
 		doc.set_cmap(cp, gid)!
 	}
-	doc.export_file(o.output)!
+	if o.output.to_lower().ends_with('.woff2') {
+		data := doc.build()!
+		woff2 := font.woff2_write(data)!
+		os.write_file(o.output, woff2.bytestr())!
+	} else {
+		doc.export_file(o.output)!
+	}
 	println('wrote ${o.output}')
 }
 
