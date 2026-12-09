@@ -11,10 +11,13 @@ const state = {
   outline: null,
   selected: -1,
   transform: { s: 1, tx: 0, ty: 0 },
+  fit: { s: 1, tx: 0, ty: 0 },
   dragging: -1,
+  panning: null,
   rev: 0,
   previewUrl: null,
   previewTimer: 0,
+  toastTimer: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +25,14 @@ const $ = (id) => document.getElementById(id);
 // The API lives on the same origin when harfsaz-web serves the page, and on
 // the local engine when this frontend is hosted statically (GitHub Pages).
 const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? '' : 'http://127.0.0.1:8060';
+
+function toast(message, isError = false) {
+  const el = $('toast');
+  el.textContent = message;
+  el.className = isError ? 'show err' : 'show';
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => { el.className = ''; }, 3200);
+}
 
 async function checkBackend() {
   const banner = $('banner');
@@ -52,9 +63,7 @@ function jsonOpts(method, body) {
   return { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
 }
 
-function setEnabled(on) {
-  for (const id of ['undo', 'redo', 'export', 'export-woff2', 'apply-map']) $(id).disabled = !on;
-}
+/* ---------- opening ---------- */
 
 async function openFile(file) {
   try {
@@ -64,6 +73,7 @@ async function openFile(file) {
     state.summary = data.summary;
     state.glyphs = data.glyphs;
     state.selected = -1;
+    state.rev = 0;
     $('family').value = data.summary.family_name;
     $('style').value = data.summary.style_name;
     setEnabled(true);
@@ -72,10 +82,17 @@ async function openFile(file) {
     const first = state.glyphs.find((g) => g.gid > 0) || state.glyphs[0];
     if (first) await selectGlyph(first.gid);
     schedulePreview();
+    toast(`opened ${data.summary.family_name} ${data.summary.style_name} - ${data.summary.num_glyphs} glyphs`);
   } catch (e) {
-    alert(e.message);
+    toast(e.message, true);
   }
 }
+
+function setEnabled(on) {
+  for (const id of ['undo', 'redo', 'export', 'export-woff2', 'apply-map']) $(id).disabled = !on;
+}
+
+/* ---------- summary and inspector ---------- */
 
 async function refreshSummary() {
   if (!state.id) return;
@@ -86,14 +103,16 @@ async function refreshSummary() {
 function renderSummary() {
   const s = state.summary;
   if (!s) return;
+  $('font-meta').textContent = `${s.family_name} ${s.style_name} · upem ${s.units_per_em} · ${s.edited_glyphs} edited`;
   $('ascender').value = s.ascender;
   $('descender').value = s.descender;
   $('line-gap').value = s.line_gap;
   $('undo').disabled = !s.can_undo;
   $('redo').disabled = !s.can_redo;
-  for (const id of ['ascender', 'descender', 'line-gap']) $(id).disabled = false;
-  for (const id of ['apply-ascender', 'apply-descender', 'apply-line-gap']) $(id).disabled = false;
+  for (const id of ['ascender', 'descender', 'line-gap', 'apply-ascender', 'apply-descender', 'apply-line-gap']) $(id).disabled = false;
 }
+
+/* ---------- glyph grid ---------- */
 
 function thumbUrl(gid) {
   return `${API_BASE}/api/doc/${state.id}/glyph/${gid}/thumb.png?rev=${state.rev}`;
@@ -108,24 +127,37 @@ function renderGlyphList() {
   for (const g of state.glyphs) {
     if (q && !(g.name.toLowerCase().includes(q) || String(g.gid) === q)) continue;
     if (shown >= 2000) break;
-    const row = document.createElement('div');
-    row.className = 'glyph-row' + (g.gid === state.gid ? ' active' : '');
-    row.dataset.gid = g.gid;
-    row.title = `${g.name} (gid ${g.gid})`;
-    const img = document.createElement('img');
-    img.className = 'gthumb';
-    img.loading = 'lazy';
-    img.alt = '';
-    img.src = thumbUrl(g.gid);
-    const name = document.createElement('span');
-    name.className = 'gname';
-    name.textContent = g.name;
-    row.append(img, name);
-    row.addEventListener('click', () => selectGlyph(g.gid));
-    frag.appendChild(row);
+    frag.appendChild(glyphCell(g));
     shown++;
   }
   list.appendChild(frag);
+  $('glyph-count').textContent = q ? `${shown}` : `${state.glyphs.length}`;
+}
+
+function glyphCell(g) {
+  const row = document.createElement('div');
+  row.className = 'glyph-row' + (g.gid === state.gid ? ' active' : '');
+  row.dataset.gid = g.gid;
+  row.title = `${g.name} (gid ${g.gid})`;
+  const img = document.createElement('img');
+  img.className = 'gthumb';
+  img.loading = 'lazy';
+  img.alt = '';
+  img.src = thumbUrl(g.gid);
+  const name = document.createElement('span');
+  name.className = 'gname';
+  name.textContent = g.name;
+  row.append(img, name);
+  row.addEventListener('click', () => selectGlyph(g.gid));
+  return row;
+}
+
+function markActive(gid) {
+  for (const el of document.querySelectorAll('.glyph-row')) {
+    el.classList.toggle('active', Number(el.dataset.gid) === gid);
+  }
+  const active = document.querySelector('.glyph-row.active');
+  if (active) active.scrollIntoView({ block: 'nearest' });
 }
 
 function glyphEntry(gid) {
@@ -145,71 +177,15 @@ async function selectGlyph(gid) {
     $('map-gid').value = gid;
     $('map-gid').disabled = false;
     $('apply-map').disabled = false;
-    renderGlyphList();
+    markActive(gid);
     draw(false);
-    updatePointButtons();
+    updatePointControls();
   } catch (e) {
-    alert(e.message);
+    toast(e.message, true);
   }
 }
 
-function updatePointButtons() {
-  const has = state.selected >= 0;
-  $('toggle-point').disabled = !has;
-  $('add-point').disabled = !has;
-  $('delete-point').disabled = !has;
-  const p = has ? state.outline.points[state.selected] : null;
-  $('point-info').textContent = p
-    ? `#${state.selected} x=${p.x} y=${p.y} ${p.on_curve ? 'on-curve' : 'off-curve'}`
-    : 'none selected';
-}
-
-function draw(keepTransform) {
-  const svg = $('canvas');
-  while (svg.firstChild) svg.removeChild(svg.firstChild);
-  const o = state.outline;
-  if (!o || o.points.length === 0) {
-    state.transform = { s: 1, tx: 0, ty: 0 };
-    return;
-  }
-  if (!keepTransform) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const p of o.points) {
-      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
-      y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
-    }
-    const w = Math.max(x1 - x0, 50), h = Math.max(y1 - y0, 50);
-    const pad = 120;
-    const s = Math.min((VIEW - 2 * pad) / w, (VIEW - 2 * pad) / h);
-    const tx = (VIEW - w * s) / 2 - x0 * s;
-    const ty = (VIEW - h * s) / 2 + y1 * s;
-    state.transform = { s, tx, ty };
-  }
-  const t = state.transform;
-  const g = document.createElementNS(SVG_NS, 'g');
-  g.setAttribute('transform', `translate(${t.tx} ${t.ty}) scale(${t.s} ${-t.s})`);
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', outlineToPath(o));
-  path.setAttribute('class', 'outline');
-  g.appendChild(path);
-  const r = 6 / t.s;
-  o.points.forEach((p, i) => {
-    const c = document.createElementNS(SVG_NS, 'circle');
-    c.setAttribute('cx', p.x);
-    c.setAttribute('cy', p.y);
-    c.setAttribute('r', r);
-    c.setAttribute('class', `pt ${p.on_curve ? 'on' : 'off'}${i === state.selected ? ' sel' : ''}`);
-    c.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      state.selected = i;
-      draw(true);
-      updatePointButtons();
-      startDrag(i);
-    });
-    g.appendChild(c);
-  });
-  svg.appendChild(g);
-}
+/* ---------- canvas ---------- */
 
 function mid(a, b) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -259,17 +235,96 @@ function outlineToPath(o) {
   return d;
 }
 
-function clientToFont(ev) {
+function fitTransform(o) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of o.points) {
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+    y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+  }
+  const w = Math.max(x1 - x0, 50), h = Math.max(y1 - y0, 50);
+  const pad = 120;
+  const s = Math.min((VIEW - 2 * pad) / w, (VIEW - 2 * pad) / h);
+  return { s, tx: (VIEW - w * s) / 2 - x0 * s, ty: (VIEW - h * s) / 2 + y1 * s };
+}
+
+function draw(keepTransform) {
   const svg = $('canvas');
-  const r = svg.getBoundingClientRect();
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  const o = state.outline;
+  $('empty-state').classList.toggle('hidden', !!o);
+  if (!o || o.points.length === 0) {
+    state.transform = { s: 1, tx: 0, ty: 0 };
+    updateZoomLabel();
+    return;
+  }
+  if (!keepTransform) {
+    state.transform = fitTransform(o);
+    state.fit = { ...state.transform };
+  }
+  const t = state.transform;
+  const g = document.createElementNS(SVG_NS, 'g');
+  g.setAttribute('transform', `translate(${t.tx} ${t.ty}) scale(${t.s} ${-t.s})`);
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', outlineToPath(o));
+  path.setAttribute('class', 'outline');
+  g.appendChild(path);
+  const r = 6 / t.s;
+  o.points.forEach((p, i) => {
+    const c = document.createElementNS(SVG_NS, 'circle');
+    c.setAttribute('cx', p.x);
+    c.setAttribute('cy', p.y);
+    c.setAttribute('r', r);
+    c.setAttribute('class', `pt ${p.on_curve ? 'on' : 'off'}${i === state.selected ? ' sel' : ''}`);
+    c.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      state.selected = i;
+      draw(true);
+      updatePointControls();
+      startDrag(i);
+    });
+    g.appendChild(c);
+  });
+  svg.appendChild(g);
+  updateZoomLabel();
+}
+
+function updateZoomLabel() {
+  const pct = state.fit.s > 0 ? Math.round((state.transform.s / state.fit.s) * 100) : 100;
+  $('zoom-label').textContent = `${pct}%`;
+}
+
+function clientToSvg(ev) {
+  const r = $('canvas').getBoundingClientRect();
   const size = Math.min(r.width, r.height);
   const offX = r.left + (r.width - size) / 2;
   const offY = r.top + (r.height - size) / 2;
-  const sx = ((ev.clientX - offX) / size) * VIEW;
-  const sy = ((ev.clientY - offY) / size) * VIEW;
-  const t = state.transform;
-  return { x: (sx - t.tx) / t.s, y: (t.ty - sy) / t.s };
+  return { x: ((ev.clientX - offX) / size) * VIEW, y: ((ev.clientY - offY) / size) * VIEW };
 }
+
+function clientToFont(ev) {
+  const p = clientToSvg(ev);
+  const t = state.transform;
+  return { x: (p.x - t.tx) / t.s, y: (t.ty - p.y) / t.s };
+}
+
+function zoomAt(sx, sy, factor) {
+  const t = state.transform;
+  const s = t.s * factor;
+  if (s < 1e-4 || s > 1e4) return;
+  state.transform = {
+    s,
+    tx: sx - (sx - t.tx) * factor,
+    ty: sy - (sy - t.ty) * factor,
+  };
+  draw(true);
+}
+
+function zoomBy(factor) {
+  zoomAt(VIEW / 2, VIEW / 2, factor);
+}
+
+/* ---------- dragging and panning ---------- */
 
 function startDrag(index) {
   state.dragging = index;
@@ -280,7 +335,7 @@ function startDrag(index) {
     p.x = Math.round(q.x);
     p.y = Math.round(q.y);
     draw(true);
-    updatePointButtons();
+    updatePointControls();
   };
   const up = async () => {
     window.removeEventListener('pointermove', move);
@@ -291,6 +346,38 @@ function startDrag(index) {
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 }
+
+$('canvas').addEventListener('pointerdown', (ev) => {
+  if (!state.outline) return;
+  const start = clientToSvg(ev);
+  state.panning = { start, tx: state.transform.tx, ty: state.transform.ty, moved: false };
+  $('canvas').classList.add('panning');
+  const move = (e) => {
+    if (!state.panning) return;
+    const p = clientToSvg(e);
+    state.transform.tx = state.panning.tx + (p.x - state.panning.start.x);
+    state.transform.ty = state.panning.ty + (p.y - state.panning.start.y);
+    state.panning.moved = true;
+    draw(true);
+  };
+  const up = () => {
+    state.panning = null;
+    $('canvas').classList.remove('panning');
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+});
+
+$('canvas').addEventListener('wheel', (ev) => {
+  if (!state.outline) return;
+  ev.preventDefault();
+  const p = clientToSvg(ev);
+  zoomAt(p.x, p.y, ev.deltaY < 0 ? 1.15 : 1 / 1.15);
+}, { passive: false });
+
+/* ---------- outline edits ---------- */
 
 async function saveOutline() {
   const o = state.outline;
@@ -306,8 +393,38 @@ async function saveOutline() {
     const rowImg = document.querySelector(`.glyph-row[data-gid="${o.gid}"] img`);
     if (rowImg) rowImg.src = thumbUrl(o.gid);
   } catch (e) {
-    alert(e.message);
+    toast(e.message, true);
   }
+}
+
+function updatePointControls() {
+  const has = state.selected >= 0;
+  for (const id of ['toggle-point', 'add-point', 'delete-point']) $(id).disabled = !has;
+  $('point-x').disabled = !has;
+  $('point-y').disabled = !has;
+  $('apply-point').disabled = !has;
+  const p = has ? state.outline.points[state.selected] : null;
+  if (p) {
+    $('point-info').textContent = `#${state.selected} · ${p.on_curve ? 'on-curve' : 'off-curve'}`;
+    $('point-x').value = p.x;
+    $('point-y').value = p.y;
+  } else {
+    $('point-info').textContent = 'none selected';
+    $('point-x').value = '';
+    $('point-y').value = '';
+  }
+}
+
+function applyPoint() {
+  const i = state.selected;
+  if (i < 0) return;
+  const p = state.outline.points[i];
+  const x = parseInt($('point-x').value, 10);
+  const y = parseInt($('point-y').value, 10);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  p.x = x;
+  p.y = y;
+  saveOutline();
 }
 
 function togglePoint() {
@@ -346,6 +463,18 @@ function deletePoint() {
   saveOutline();
 }
 
+async function nudgePoint(dx, dy) {
+  const i = state.selected;
+  if (i < 0) return;
+  state.outline.points[i].x += dx;
+  state.outline.points[i].y += dy;
+  draw(true);
+  updatePointControls();
+  await saveOutline();
+}
+
+/* ---------- document commands ---------- */
+
 async function setAdvance() {
   const adv = parseInt($('advance').value, 10);
   if (!Number.isFinite(adv)) return;
@@ -355,7 +484,7 @@ async function setAdvance() {
     if (entry) entry.advance = adv;
     await refreshSummary();
     schedulePreview();
-  } catch (e) { alert(e.message); }
+  } catch (e) { toast(e.message, true); }
 }
 
 async function setMetric(kind, inputId) {
@@ -365,7 +494,7 @@ async function setMetric(kind, inputId) {
     state.summary = await api(`/api/doc/${state.id}/metric`, jsonOpts('PUT', { kind, value }));
     renderSummary();
     schedulePreview();
-  } catch (e) { alert(e.message); }
+  } catch (e) { toast(e.message, true); }
 }
 
 async function applyNames() {
@@ -375,7 +504,8 @@ async function applyNames() {
     if (family) await api(`/api/doc/${state.id}/name`, jsonOpts('PUT', { name_id: 1, value: family }));
     if (style) await api(`/api/doc/${state.id}/name`, jsonOpts('PUT', { name_id: 2, value: style }));
     await refreshSummary();
-  } catch (e) { alert(e.message); }
+    toast('names applied');
+  } catch (e) { toast(e.message, true); }
 }
 
 function parseCp(s) {
@@ -392,7 +522,8 @@ async function applyMap() {
   try {
     await api(`/api/doc/${state.id}/cmap`, jsonOpts('PUT', { cp, gid }));
     await refreshSummary();
-  } catch (e) { alert(e.message); }
+    toast(`mapped U+${cp.toString(16).toUpperCase().padStart(4, '0')} to gid ${gid}`);
+  } catch (e) { toast(e.message, true); }
 }
 
 async function undoRedo(kind) {
@@ -403,7 +534,7 @@ async function undoRedo(kind) {
     renderGlyphList();
     await selectGlyph(state.gid);
     schedulePreview();
-  } catch (e) { alert(e.message); }
+  } catch (e) { toast(e.message, true); }
 }
 
 async function exportFont(format) {
@@ -416,8 +547,11 @@ async function exportFont(format) {
     const base = (state.summary && state.summary.family_name) || 'font';
     a.download = `${base.replace(/\s+/g, '')}.${format}`;
     a.click();
-  } catch (e) { alert(e.message); }
+    toast(`exported ${format}`);
+  } catch (e) { toast(e.message, true); }
 }
+
+/* ---------- preview ---------- */
 
 function schedulePreview() {
   clearTimeout(state.previewTimer);
@@ -440,6 +574,8 @@ async function refreshPreview() {
   } catch (e) { /* preview failures stay silent */ }
 }
 
+/* ---------- wiring ---------- */
+
 $('file').addEventListener('change', (ev) => {
   const f = ev.target.files && ev.target.files[0];
   if (f) openFile(f);
@@ -448,6 +584,7 @@ $('search').addEventListener('input', renderGlyphList);
 $('toggle-point').addEventListener('click', togglePoint);
 $('add-point').addEventListener('click', addPoint);
 $('delete-point').addEventListener('click', deletePoint);
+$('apply-point').addEventListener('click', applyPoint);
 $('apply-advance').addEventListener('click', setAdvance);
 $('apply-names').addEventListener('click', applyNames);
 $('apply-map').addEventListener('click', applyMap);
@@ -458,7 +595,52 @@ $('undo').addEventListener('click', () => undoRedo('undo'));
 $('redo').addEventListener('click', () => undoRedo('redo'));
 $('export').addEventListener('click', () => exportFont('ttf'));
 $('export-woff2').addEventListener('click', () => exportFont('woff2'));
+$('zoom-in').addEventListener('click', () => zoomBy(1.25));
+$('zoom-out').addEventListener('click', () => zoomBy(1 / 1.25));
+$('zoom-fit').addEventListener('click', () => { if (state.outline) draw(false); });
 $('preview-text').addEventListener('input', schedulePreview);
 $('preview-size').addEventListener('input', schedulePreview);
 $('preview-rtl').addEventListener('change', schedulePreview);
+
+const wrap = $('canvas-wrap');
+wrap.addEventListener('dragover', (ev) => { ev.preventDefault(); $('drop').classList.add('show'); });
+wrap.addEventListener('dragleave', () => $('drop').classList.remove('show'));
+wrap.addEventListener('drop', (ev) => {
+  ev.preventDefault();
+  $('drop').classList.remove('show');
+  const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+  if (f) openFile(f);
+});
+
+window.addEventListener('keydown', (ev) => {
+  const tag = ev.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
+    ev.preventDefault();
+    undoRedo(ev.shiftKey ? 'redo' : 'undo');
+    return;
+  }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') {
+    ev.preventDefault();
+    undoRedo('redo');
+    return;
+  }
+  if (ev.key === '+' || ev.key === '=') { zoomBy(1.25); return; }
+  if (ev.key === '-') { zoomBy(1 / 1.25); return; }
+  if (ev.key === '0') { if (state.outline) draw(false); return; }
+  if (ev.key === 'Escape') { state.selected = -1; updatePointControls(); draw(true); return; }
+  if (ev.key === 'Delete' || ev.key === 'Backspace') { deletePoint(); return; }
+  const step = ev.shiftKey ? 10 : 1;
+  if (ev.key === 'ArrowLeft') { ev.preventDefault(); nudgePoint(-step, 0); }
+  if (ev.key === 'ArrowRight') { ev.preventDefault(); nudgePoint(step, 0); }
+  if (ev.key === 'ArrowUp') { ev.preventDefault(); nudgePoint(0, step); }
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); nudgePoint(0, -step); }
+});
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
 checkBackend();

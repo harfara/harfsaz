@@ -1,9 +1,10 @@
 module core
 
-// A minimal PNG writer: 8-bit RGBA, no interlacing, zlib "stored" deflate
-// blocks. Stored blocks keep the encoder dependency-free and byte-exact; the
-// files are larger than a real compressor would make them, which is fine for
-// preview thumbnails.
+import compress.deflate
+
+// A minimal PNG writer: 8-bit RGBA, no interlacing, IDAT through V's zlib
+// compressor with a stored-block fallback. Filtering is "none", so the
+// encoder stays dependency-free and byte-exact.
 
 fn crc32(data []u8) u32 {
 	mut crc := u32(0xffffffff)
@@ -59,6 +60,10 @@ fn zlib_stored(data []u8) []u8 {
 	return out
 }
 
+fn zlib_stream(data []u8) []u8 {
+	return deflate.compress_zlib(data) or { zlib_stored(data) }
+}
+
 fn png_chunk(mut out []u8, kind string, data []u8) {
 	put_be32(mut out, u32(data.len))
 	mut payload := []u8{}
@@ -92,7 +97,7 @@ pub fn encode_png_rgba(width int, height int, rgba []u8) ![]u8 {
 	ihdr << u8(0) // filter
 	ihdr << u8(0) // interlace
 	png_chunk(mut out, 'IHDR', ihdr)
-	png_chunk(mut out, 'IDAT', zlib_stored(raw))
+	png_chunk(mut out, 'IDAT', zlib_stream(raw))
 	png_chunk(mut out, 'IEND', []u8{})
 	return out
 }

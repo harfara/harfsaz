@@ -4,58 +4,102 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HarfSaz - font maker</title>
+<meta name="theme-color" content="#121418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <div class="brand"><span class="fa">حرف‌ساز</span><span class="en">HarfSaz</span></div>
-  <label class="file">Open font<input type="file" id="file" accept=".ttf,.otf,.woff,.woff2"></label>
+<header class="appbar">
+  <div class="brand">
+    <span class="mark">ح</span>
+    <div class="brand-text">
+      <span class="fa">حرف‌ساز</span>
+      <span class="en">HarfSaz</span>
+    </div>
+  </div>
+  <label class="btn primary file">Open font<input type="file" id="file" accept=".ttf,.otf,.woff,.woff2"></label>
   <div class="names">
     <input id="family" placeholder="Family name">
     <input id="style" placeholder="Style name">
-    <button id="apply-names">Apply</button>
+    <button id="apply-names" class="btn">Apply</button>
   </div>
   <div class="spacer"></div>
-  <button id="undo" disabled>Undo</button>
-  <button id="redo" disabled>Redo</button>
-  <button id="export" disabled>TTF</button>
-  <button id="export-woff2" disabled>WOFF2</button>
+  <div class="group">
+    <button id="undo" class="btn icon" disabled title="Undo (Ctrl+Z)">↶</button>
+    <button id="redo" class="btn icon" disabled title="Redo (Ctrl+Shift+Z)">↷</button>
+  </div>
+  <div class="group">
+    <button id="export" class="btn" disabled>Export TTF</button>
+    <button id="export-woff2" class="btn" disabled>WOFF2</button>
+  </div>
 </header>
 <div id="banner"></div>
 <main>
   <aside id="glyph-pane">
-    <input id="search" placeholder="Search glyph...">
+    <div class="pane-head">
+      <input id="search" placeholder="Search glyph or gid...">
+      <span id="glyph-count" class="count"></span>
+    </div>
     <div id="glyph-list"></div>
   </aside>
   <section id="stage">
     <div class="stage-bar">
       <span id="glyph-title">Open a font to begin</span>
+      <span id="font-meta" class="meta"></span>
       <div class="spacer"></div>
-      <button id="toggle-point" disabled>Toggle on-curve</button>
-      <button id="add-point" disabled>Add point</button>
-      <button id="delete-point" disabled>Delete point</button>
+      <button id="zoom-out" class="btn icon" title="Zoom out (-)">−</button>
+      <span id="zoom-label" class="zoom">100%</span>
+      <button id="zoom-in" class="btn icon" title="Zoom in (+)">+</button>
+      <button id="zoom-fit" class="btn icon" title="Fit (0)">Fit</button>
     </div>
-    <svg id="canvas" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="canvas-wrap" id="canvas-wrap">
+      <svg id="canvas" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="empty-state" class="empty">
+        <div class="empty-mark">ح</div>
+        <div>Open a font, or drop one here</div>
+        <div class="hint">TTF · OTF · WOFF · WOFF2</div>
+      </div>
+      <div id="drop" class="drop">Drop the font here</div>
+    </div>
+    <div class="stage-tools">
+      <span class="hint">Drag points to move · wheel to zoom · drag the canvas to pan</span>
+      <div class="spacer"></div>
+      <button id="toggle-point" class="btn" disabled>Toggle on-curve</button>
+      <button id="add-point" class="btn" disabled>Add point</button>
+      <button id="delete-point" class="btn danger" disabled>Delete point</button>
+    </div>
   </section>
   <aside id="inspector">
-    <h3>Glyph</h3>
-    <label>Advance <input id="advance" type="number" disabled><button id="apply-advance" disabled>Set</button></label>
-    <label>Map codepoint <input id="map-cp" placeholder="U+0041"><input id="map-gid" type="number" placeholder="gid"><button id="apply-map" disabled>Map</button></label>
-    <h3>Font metrics</h3>
-    <label>Ascender <input id="ascender" type="number" disabled><button id="apply-ascender" disabled>Set</button></label>
-    <label>Descender <input id="descender" type="number" disabled><button id="apply-descender" disabled>Set</button></label>
-    <label>Line gap <input id="line-gap" type="number" disabled><button id="apply-line-gap" disabled>Set</button></label>
-    <h3>Preview</h3>
-    <input id="preview-text" value="HarfSaz حرف‌ساز">
-    <div class="row">
-      <label>Size <input id="preview-size" type="number" value="32"></label>
-      <label class="check"><input id="preview-rtl" type="checkbox"> RTL</label>
-    </div>
-    <div id="preview-box"><img id="preview" alt=""></div>
-    <h3>Point</h3>
-    <div id="point-info">none selected</div>
+    <section class="card">
+      <h3>Glyph</h3>
+      <div class="field"><span>Advance</span><input id="advance" type="number" disabled><button id="apply-advance" class="btn" disabled>Set</button></div>
+      <div class="field"><span>Codepoint</span><input id="map-cp" placeholder="U+0041"><input id="map-gid" type="number" placeholder="gid"><button id="apply-map" class="btn" disabled>Map</button></div>
+    </section>
+    <section class="card">
+      <h3>Point</h3>
+      <div id="point-info" class="info">none selected</div>
+      <div class="field"><span>X</span><input id="point-x" type="number" disabled><span>Y</span><input id="point-y" type="number" disabled><button id="apply-point" class="btn" disabled>Move</button></div>
+    </section>
+    <section class="card">
+      <h3>Font metrics</h3>
+      <div class="field"><span>Ascender</span><input id="ascender" type="number" disabled><button id="apply-ascender" class="btn" disabled>Set</button></div>
+      <div class="field"><span>Descender</span><input id="descender" type="number" disabled><button id="apply-descender" class="btn" disabled>Set</button></div>
+      <div class="field"><span>Line gap</span><input id="line-gap" type="number" disabled><button id="apply-line-gap" class="btn" disabled>Set</button></div>
+    </section>
+    <section class="card">
+      <h3>Preview</h3>
+      <input id="preview-text" class="wide" value="HarfSaz حرف‌ساز">
+      <div class="row">
+        <label>Size <input id="preview-size" type="number" value="32"></label>
+        <label class="check"><input id="preview-rtl" type="checkbox"> RTL</label>
+      </div>
+      <div id="preview-box"><img id="preview" alt=""></div>
+    </section>
   </aside>
 </main>
+<div id="toast"></div>
 <script src="app.js"></script>
 </body>
 </html>

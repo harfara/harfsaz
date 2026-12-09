@@ -10,6 +10,11 @@ import harfara.font
 const index_html = $embed_file('static/index.html')
 const app_js = $embed_file('static/app.js')
 const style_css = $embed_file('static/style.css')
+const manifest_file = $embed_file('static/manifest.webmanifest')
+const service_worker = $embed_file('static/sw.js')
+const icon_192 = $embed_file('static/icon-192.png')
+const icon_512 = $embed_file('static/icon-512.png')
+const apple_icon = $embed_file('static/apple-touch-icon.png')
 
 // Store keeps the open documents of one server process, shared by every
 // worker thread behind a mutex. built caches each document's assembled font
@@ -155,6 +160,21 @@ fn (mut h Handler) route(req http.Request) http.Response {
 	}
 	if path == '/style.css' {
 		return response(style_css.to_string(), 'text/css; charset=utf-8')
+	}
+	if path == '/manifest.webmanifest' {
+		return response(manifest_file.to_string(), 'application/manifest+json')
+	}
+	if path == '/sw.js' {
+		return response(service_worker.to_string(), 'application/javascript; charset=utf-8')
+	}
+	if path == '/icon-192.png' {
+		return response(icon_192.to_bytes().bytestr(), 'image/png')
+	}
+	if path == '/icon-512.png' {
+		return response(icon_512.to_bytes().bytestr(), 'image/png')
+	}
+	if path == '/apple-touch-icon.png' {
+		return response(apple_icon.to_bytes().bytestr(), 'image/png')
 	}
 	segs := path.trim_left('/').split('/')
 	if segs.len >= 2 && segs[0] == 'api' {
