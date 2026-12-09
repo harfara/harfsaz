@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HarfSaz - font maker</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="fa">حرف‌ساز</span><span class="en">HarfSaz</span></div>
+  <label class="file">Open font<input type="file" id="file" accept=".ttf,.otf,.woff,.woff2"></label>
+  <div class="names">
+    <input id="family" placeholder="Family name">
+    <input id="style" placeholder="Style name">
+    <button id="apply-names">Apply</button>
+  </div>
+  <div class="spacer"></div>
+  <button id="undo" disabled>Undo</button>
+  <button id="redo" disabled>Redo</button>
+  <button id="export" disabled>TTF</button>
+  <button id="export-woff2" disabled>WOFF2</button>
+</header>
+<main>
+  <aside id="glyph-pane">
+    <input id="search" placeholder="Search glyph...">
+    <div id="glyph-list"></div>
+  </aside>
+  <section id="stage">
+    <div class="stage-bar">
+      <span id="glyph-title">Open a font to begin</span>
+      <div class="spacer"></div>
+      <button id="toggle-point" disabled>Toggle on-curve</button>
+      <button id="add-point" disabled>Add point</button>
+      <button id="delete-point" disabled>Delete point</button>
+    </div>
+    <svg id="canvas" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet"></svg>
+  </section>
+  <aside id="inspector">
+    <h3>Glyph</h3>
+    <label>Advance <input id="advance" type="number" disabled><button id="apply-advance" disabled>Set</button></label>
+    <label>Map codepoint <input id="map-cp" placeholder="U+0041"><input id="map-gid" type="number" placeholder="gid"><button id="apply-map" disabled>Map</button></label>
+    <h3>Font metrics</h3>
+    <label>Ascender <input id="ascender" type="number" disabled><button id="apply-ascender" disabled>Set</button></label>
+    <label>Descender <input id="descender" type="number" disabled><button id="apply-descender" disabled>Set</button></label>
+    <label>Line gap <input id="line-gap" type="number" disabled><button id="apply-line-gap" disabled>Set</button></label>
+    <h3>Preview</h3>
+    <input id="preview-text" value="HarfSaz حرف‌ساز">
+    <div class="row">
+      <label>Size <input id="preview-size" type="number" value="32"></label>
+      <label class="check"><input id="preview-rtl" type="checkbox"> RTL</label>
+    </div>
+    <div id="preview-box"><img id="preview" alt=""></div>
+    <h3>Point</h3>
+    <div id="point-info">none selected</div>
+  </aside>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

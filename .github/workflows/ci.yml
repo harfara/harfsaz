@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  HARFARA_COMMIT: f760164274e42eb25e47ae0a1c025e13a4dec48
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vlang/setup-v@v1
+        with:
+          stable: true
+      - name: Fetch HarfAra
+        shell: bash
+        run: |
+          git clone --quiet https://github.com/harfara/harfara.git "$HOME/.vmodules/harfara"
+          git -C "$HOME/.vmodules/harfara" checkout --quiet "$HARFARA_COMMIT"
+      - name: Format check
+        shell: bash
+        run: v fmt -verify .
+      - name: Test
+        shell: bash
+        run: |
+          for dir in . core; do
+            v test "$dir"
+          done

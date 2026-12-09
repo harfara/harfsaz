@@ -1,0 +1,10 @@
+*.exe
+*.exe.manifest
+*.o
+*.out
+/harfsaz
+/harfsaz-web
+/harfsaz-ui
+*.dSYM
+.vscode/
+.tmp/

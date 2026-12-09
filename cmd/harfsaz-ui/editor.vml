@@ -1,0 +1,79 @@
+Screen {
+    id: root
+    background: #14161A
+
+    property f64 side_x: root.width - 292
+    property f64 body_y: 56
+    property f64 body_h: root.height - 72
+
+    Style {
+        Rectangle.panel { background: #1C1F25; border-radius: 8px; }
+        Label.muted { color: #8B93A1; font-size: 11px; }
+        Label.mono { color: #E6E8EC; font-size: 13px; }
+        TextField.field { background: #121419; color: #E6E8EC; border-radius: 4px; }
+        Button.action { background: #22262E; color: #E6E8EC; border-radius: 4px; }
+        Button.primary { background: #D8A657; color: #14161A; border-radius: 4px; }
+    }
+
+    Rectangle {
+        id: toolbar
+        x: 0
+        y: 0
+        width: root.width
+        height: 48
+        background: #1C1F25
+
+        Button { id: open text: "Open font" class: primary on_tap: app.open_font() native: true x: 12 y: 10 width: 104 height: 28 }
+        Button { id: prev text: "<" class: action on_tap: app.prev_glyph() native: true x: 128 y: 10 width: 32 height: 28 }
+        TextField { id: gid class: field bind.text: app.gid_text x: 168 y: 10 width: 64 height: 28 }
+        Button { id: go text: "Go" class: action on_tap: app.goto_gid() native: true x: 240 y: 10 width: 40 height: 28 }
+        Button { id: next text: ">" class: action on_tap: app.next_glyph() native: true x: 288 y: 10 width: 32 height: 28 }
+        Label { id: glyph text: app.glyph_label class: mono x: 332 y: 14 width: 260 height: 22 }
+        Label { id: status text: app.status class: muted x: root.side_x - 420 y: 14 width: 300 height: 22 }
+        Button { id: export text: "Export TTF" class: action on_tap: app.export_font() native: true x: root.side_x - 108 y: 10 width: 100 height: 28 }
+    }
+
+    Rectangle {
+        id: stage
+        class: panel
+        x: 16
+        y: root.body_y
+        width: root.side_x - 32
+        height: root.body_h
+
+        Image { id: glyph_image source: app.image_path x: 12 y: 12 width: stage.width - 24 height: stage.height - 24 }
+    }
+
+    Rectangle {
+        id: side
+        class: panel
+        x: root.side_x
+        y: root.body_y
+        width: 276
+        height: root.body_h
+
+        Label { text: "Advance" class: muted x: 12 y: 10 width: 100 height: 16 }
+        TextField { id: advance class: field bind.text: app.advance_text x: 12 y: 28 width: 140 height: 28 }
+        Button { id: set_advance text: "Set" class: action on_tap: app.apply_advance() native: true x: 160 y: 28 width: 104 height: 28 }
+
+        Label { text: "Family" class: muted x: 12 y: 68 width: 100 height: 16 }
+        TextField { id: family class: field bind.text: app.family_text x: 12 y: 86 width: 252 height: 28 }
+        Label { text: "Style" class: muted x: 12 y: 120 width: 100 height: 16 }
+        TextField { id: style class: field bind.text: app.style_text x: 12 y: 138 width: 252 height: 28 }
+        Button { id: apply_names text: "Apply names" class: action on_tap: app.apply_names() native: true x: 12 y: 172 width: 252 height: 28 }
+
+        Label { text: "Ascender" class: muted x: 12 y: 212 width: 100 height: 16 }
+        TextField { id: ascender class: field bind.text: app.ascender_text x: 12 y: 230 width: 140 height: 28 }
+        Label { text: "Descender" class: muted x: 12 y: 264 width: 100 height: 16 }
+        TextField { id: descender class: field bind.text: app.descender_text x: 12 y: 282 width: 140 height: 28 }
+        Label { text: "Line gap" class: muted x: 12 y: 316 width: 100 height: 16 }
+        TextField { id: line_gap class: field bind.text: app.line_gap_text x: 12 y: 334 width: 140 height: 28 }
+        Button { id: apply_metrics text: "Apply metrics" class: action on_tap: app.apply_metrics() native: true x: 160 y: 334 width: 104 height: 28 }
+
+        Label { text: "Preview text" class: muted x: 12 y: 376 width: 120 height: 16 }
+        TextField { id: preview_text class: field bind.text: app.preview_text on_change: app.render_images() x: 12 y: 394 width: 252 height: 28 }
+        Image { id: preview_image source: app.preview_path x: 12 y: 432 width: 252 height: 80 }
+
+        Button { id: export2 text: "Export WOFF2" class: action on_tap: app.export_woff2() native: true x: 12 y: 524 width: 252 height: 28 }
+    }
+}
