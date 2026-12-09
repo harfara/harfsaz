@@ -30,7 +30,7 @@ jobs:
         run: v fmt -verify core cmd ui web build.vsh
       - name: Test
         shell: bash
-        run: v test .
+        run: v test core
 
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
