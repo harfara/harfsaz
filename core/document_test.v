@@ -120,6 +120,16 @@ fn test_cmap_edit() {
 	assert reopened.cmap[0x41] == u16(1)
 }
 
+fn test_glyph_display_name() {
+	assert glyph_display_name(0x41) == 'A'
+	assert glyph_display_name(0x30) == '0'
+	assert glyph_display_name(0x1a0) == 'Ơ'
+	assert glyph_display_name(0x20) == 'U+0020'
+	assert glyph_display_name(0x200b) == 'U+200B'
+	assert glyph_display_name(0x300) == 'U+0300'
+	assert glyph_display_name(0xd800) == 'U+D800'
+}
+
 fn test_variable_outline_refused() {
 	mut doc := open_file(corpus('JetBrainsMono-Variable.ttf')) or { panic(err) }
 	if _ := doc.set_outline(Outline{

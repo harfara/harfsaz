@@ -242,12 +242,38 @@ fn collect_cmap(face &font.Face) map[u32]u16 {
 	return m
 }
 
-// glyph_display_name names a glyph after its codepoint when it has one.
+// glyph_display_name names a glyph after its codepoint: the character itself
+// when it has a visible one, U+XXXX otherwise.
 fn glyph_display_name(cp u32) string {
-	if cp >= 0x21 && cp <= 0x7e {
-		return [u8(cp)].bytestr()
+	if !is_visible_char(cp) {
+		return 'U+${cp:04X}'
 	}
-	return 'U+${cp:04X}'
+	return [rune(cp)].string()
+}
+
+// is_visible_char reports whether a codepoint is worth showing as itself.
+// Controls, separators, format characters, combining marks and variation
+// selectors are not: a lone mark or a zero-width joiner is an empty cell.
+fn is_visible_char(cp u32) bool {
+	if cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) {
+		return false
+	}
+	if cp < 0x20 || (cp >= 0x7f && cp <= 0xa0) {
+		return false
+	}
+	if (cp & 0xfffe) == 0xfffe {
+		return false // noncharacters
+	}
+	match cp {
+		0x20, 0x00ad, 0x061c, 0x180e, 0xfeff { return false }
+		0x0300...0x036f, 0x0483...0x0489, 0x0591...0x05bd, 0x0610...0x061a { return false }
+		0x064b...0x065f, 0x0670, 0x06d6...0x06ed, 0x0900...0x0903, 0x093a...0x094f { return false }
+		0x1ab0...0x1aff, 0x1dc0...0x1dff, 0x20d0...0x20ff, 0x200b...0x200f, 0x2028...0x202e {
+			return false
+		}
+		0x2060...0x206f, 0xfe00...0xfe0f, 0xfe20...0xfe2f, 0xe0100...0xe01ef { return false }
+		else { return true }
+	}
 }
 
 // summary is the small view of this document.
