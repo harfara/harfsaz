@@ -88,7 +88,7 @@ pub fn (d &Document) build() ![]u8 {
 			}
 		}
 	}
-	if d.advance_edits.len > 0 {
+	if d.advance_edits.len > 0 || d.edited.len > 0 {
 		mut advances := []u16{cap: d.num_glyphs}
 		mut lsbs := []i16{cap: d.num_glyphs}
 		mut max_advance := 0
@@ -101,6 +101,9 @@ pub fn (d &Document) build() ![]u8 {
 			mut lsb := d.glyphs[gid].lsb
 			if o := d.edited[u16(gid)] {
 				bx0, _, _, _ := o.bbox()
+				if bx0 < -32768 || bx0 > 32767 {
+					return error('harfsaz: glyph ${gid} xMin ${bx0} does not fit hmtx')
+				}
 				lsb = i16(bx0)
 			}
 			lsbs << lsb
