@@ -30,7 +30,4 @@ jobs:
         run: v fmt -verify .
       - name: Test
         shell: bash
-        run: |
-          for dir in . core; do
-            v test "$dir"
-          done
+        run: v test .
