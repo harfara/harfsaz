@@ -81,9 +81,10 @@ accounts and nothing is written to disk unless you export.
 ## Desktop
 
 `harfsaz-ui` shows the same document state in a ui2 window: open/export via
-the native file dialogs, glyph navigation, a drag-free point inspector (the
-stage is an image), and a live text preview. Native controls are the Windows
-backend; `-d ui2_custom_rendering` builds the cross-platform renderer.
+the native file dialogs, glyph navigation, advance/metric/name editors, and a
+live text preview. Native controls are the Windows backend;
+`-d ui2_custom_rendering` builds the cross-platform renderer. `--selftest`
+validates the VML headlessly and exits.
 
 ## Architecture
 

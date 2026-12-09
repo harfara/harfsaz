@@ -98,8 +98,12 @@ fn test_advance_edit() {
 
 fn test_name_and_metric_edit() {
 	mut doc := open_file(corpus('NotoSansNKo-Regular.ttf')) or { panic(err) }
+	before := doc.metrics.ascender
 	doc.set_name(1, 'HarfSaz Test') or { panic(err) }
 	doc.set_metric('ascender', 1234) or { panic(err) }
+	doc.undo() or { panic(err) }
+	assert doc.metrics.ascender == before, 'undo did not restore the ascender'
+	doc.redo() or { panic(err) }
 	out := doc.build() or { panic(err) }
 	assert whole_file_sum(out) == u64(0xB1B0AFBA)
 	reopened := open_bytes(out) or { panic(err) }

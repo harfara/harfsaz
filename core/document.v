@@ -420,15 +420,16 @@ pub fn (mut d Document) set_advance(gid u16, advance u16) ! {
 // set_metric changes one scalar metric. units_per_em, x_height and cap_height
 // are read-only in this version.
 pub fn (mut d Document) set_metric(kind string, value int) ! {
+	if kind !in ['ascender', 'descender', 'line_gap'] {
+		return error('harfsaz: metric ${kind} is read-only in this version')
+	}
+	d.push_undo()
 	match kind {
 		'ascender' { d.metrics.ascender = value }
 		'descender' { d.metrics.descender = value }
 		'line_gap' { d.metrics.line_gap = value }
-		else {
-			return error('harfsaz: metric ${kind} is read-only in this version')
-		}
+		else {}
 	}
-	d.push_undo()
 	d.metrics_edited = true
 	d.dirty = true
 }
