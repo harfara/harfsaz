@@ -72,11 +72,24 @@ harfsaz export font.ttf -o out.ttf --advance 1=700 --name 1=MyFont
 ./harfsaz-web        # http://127.0.0.1:8060, HARFSAZ_PORT to change
 ```
 
-Open a font, pick a glyph from the list, drag its points on the stage, toggle
+Open a font, pick a glyph from the grid, drag its points on the stage, toggle
 on/off-curve, add or delete points, set the advance, rename the family, map a
 codepoint, watch the live preview, and download the result as TTF or WOFF2.
 The server keeps documents in memory and binds to localhost only; there are no
 accounts and nothing is written to disk unless you export.
+
+### GitHub Pages
+
+The frontend is also deployed to GitHub Pages by CI (`pages` job in
+`.github/workflows/ci.yml`). Pages is static hosting: the page itself runs
+there, but the font engine is V code that has to run on your machine, so start
+`harfsaz-web` locally and the hosted page talks to it over CORS. If the engine
+is not reachable, the page says so instead of failing silently.
+
+Running the engine *inside* the browser is not possible yet: V's wasm backend
+cannot build HarfAra today (measured: 60 errors, the first being
+`os.read_bytes` in the shaping module), so the WASM path is documented rather
+than claimed.
 
 ## Desktop
 

@@ -18,8 +18,24 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+// The API lives on the same origin when harfsaz-web serves the page, and on
+// the local engine when this frontend is hosted statically (GitHub Pages).
+const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? '' : 'http://127.0.0.1:8060';
+
+async function checkBackend() {
+  const banner = $('banner');
+  try {
+    const res = await fetch(`${API_BASE}/api/ping`);
+    if (!res.ok) throw new Error();
+    banner.style.display = 'none';
+  } catch (e) {
+    banner.textContent = 'The font engine runs locally: start harfsaz-web on http://127.0.0.1:8060 to edit fonts on this page.';
+    banner.style.display = 'block';
+  }
+}
+
 async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
+  const res = await fetch(API_BASE + path, opts);
   if (!res.ok) {
     const text = await res.text();
     let msg = text;
@@ -378,7 +394,7 @@ async function undoRedo(kind) {
 
 async function exportFont(format) {
   try {
-    const res = await fetch(`/api/doc/${state.id}/export/${format}`);
+    const res = await fetch(`${API_BASE}/api/doc/${state.id}/export/${format}`);
     if (!res.ok) throw new Error(await res.text());
     const blob = await res.blob();
     const a = document.createElement('a');
@@ -401,7 +417,7 @@ async function refreshPreview() {
   const size = parseFloat($('preview-size').value) || 32;
   const rtl = $('preview-rtl').checked;
   try {
-    const res = await fetch(`/api/doc/${state.id}/preview`, jsonOpts('POST', { text, size, rtl }));
+    const res = await fetch(`${API_BASE}/api/doc/${state.id}/preview`, jsonOpts('POST', { text, size, rtl }));
     if (!res.ok) return;
     const blob = await res.blob();
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
@@ -431,3 +447,4 @@ $('export-woff2').addEventListener('click', () => exportFont('woff2'));
 $('preview-text').addEventListener('input', schedulePreview);
 $('preview-size').addEventListener('input', schedulePreview);
 $('preview-rtl').addEventListener('change', schedulePreview);
+checkBackend();

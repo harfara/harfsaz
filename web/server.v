@@ -121,7 +121,21 @@ fn not_found() http.Response {
 }
 
 // handle routes one request: the three embedded frontend files, or the API.
+// Every response carries CORS headers so the same frontend works when it is
+// hosted statically (GitHub Pages) and talks to a local harfsaz-web.
 pub fn (mut h Handler) handle(req http.Request) http.Response {
+	mut res := h.route(req)
+	res.header.set(.access_control_allow_origin, '*')
+	res.header.set(.access_control_allow_methods, 'GET, POST, PUT, OPTIONS')
+	res.header.set(.access_control_allow_headers, 'content-type')
+	res.header.set(.access_control_max_age, '86400')
+	return res
+}
+
+fn (mut h Handler) route(req http.Request) http.Response {
+	if req.method == .options {
+		return response('', 'text/plain')
+	}
 	path := req.url.split('?')[0]
 	if path == '' || path == '/' {
 		return response(index_html.to_string(), 'text/html; charset=utf-8')
@@ -134,6 +148,9 @@ pub fn (mut h Handler) handle(req http.Request) http.Response {
 	}
 	segs := path.trim_left('/').split('/')
 	if segs.len >= 2 && segs[0] == 'api' {
+		if segs[1] == 'ping' {
+			return json_response('{"ok":true}')
+		}
 		if segs[1] == 'open' {
 			return h.api_open(req) or { error_response(err.msg()) }
 		}

@@ -29,6 +29,15 @@ header {
   background: var(--panel);
 }
 
+#banner {
+  display: none;
+  padding: 6px 12px;
+  background: #3a2e1a;
+  color: #e8c67a;
+  border-bottom: 1px solid #57431f;
+  font-size: 12px;
+}
+
 .brand { display: flex; flex-direction: column; line-height: 1.1; }
 .brand .fa { color: var(--accent); font-size: 15px; }
 .brand .en { color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
@@ -80,23 +89,33 @@ aside { overflow: auto; border-right: 1px solid var(--line); }
 
 #glyph-pane { display: flex; flex-direction: column; padding: 8px; gap: 8px; }
 #search { width: 100%; }
-#glyph-list { overflow: auto; display: flex; flex-direction: column; }
+#glyph-list {
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 3px;
+  align-content: start;
+}
 
 .glyph-row {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 2px 6px;
-  border-radius: 3px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
   cursor: pointer;
   color: var(--muted);
   font-family: Consolas, monospace;
-  font-size: 12px;
+  font-size: 13px;
+  overflow: hidden;
 }
-.glyph-row:hover { background: var(--panel2); }
-.glyph-row.active { background: var(--accent2); color: #101216; }
-.glyph-row .gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.glyph-row .gid { color: var(--muted); }
+.glyph-row:hover { background: var(--panel2); border-color: var(--accent2); }
+.glyph-row.active { background: var(--accent2); border-color: var(--accent2); color: #101216; }
+.glyph-row .gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.glyph-row .gid { color: var(--muted); font-size: 9px; }
 .glyph-row.active .gid { color: #101216; }
 
 #stage { display: flex; flex-direction: column; min-width: 0; }
