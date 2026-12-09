@@ -6,7 +6,7 @@ on:
   pull_request:
 
 env:
-  HARFARA_COMMIT: f760164274e42eb25e47ae0a1c025e13a4dec48
+  HARFARA_COMMIT: f760164274e42eb25e47ae0a1c025e13ba4dec48
 
 jobs:
   test:
